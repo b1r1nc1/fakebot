@@ -1,0 +1,186 @@
+{
+  "windows": 434,
+  "trades": 1463,
+  "win": 285,
+  "loss": 47,
+  "flat": 102,
+  "unresolved": 0,
+  "range": [
+    "08-07 03:00",
+    "08-08 15:15"
+  ],
+  "overall": {
+    "sim (no fee/lat)": {
+      "vol": 13751.18,
+      "fees": 432.38,
+      "pnl": 2288.82,
+      "fee_pct": 3.14,
+      "roi_pct": 16.64,
+      "fills": 1463,
+      "skipped": 0,
+      "shares": 29260.0
+    },
+    "+fees only": {
+      "vol": 13751.18,
+      "fees": 432.38,
+      "pnl": 1856.44,
+      "fee_pct": 3.14,
+      "roi_pct": 13.5,
+      "fills": 1463,
+      "skipped": 0,
+      "shares": 29260.0
+    },
+    "+fees +1c lat": {
+      "vol": 13898.18,
+      "fees": 432.49,
+      "pnl": 1549.33,
+      "fee_pct": 3.11,
+      "roi_pct": 11.15,
+      "fills": 1455,
+      "skipped": 8,
+      "shares": 29100.0
+    },
+    "+fees +2c lat": {
+      "vol": 14116.38,
+      "fees": 432.74,
+      "pnl": 1250.88,
+      "fee_pct": 3.07,
+      "roi_pct": 8.86,
+      "fills": 1451,
+      "skipped": 12,
+      "shares": 29020.0
+    },
+    "+fees +3c lat": {
+      "vol": 14224.58,
+      "fees": 431.94,
+      "pnl": 963.48,
+      "fee_pct": 3.04,
+      "roi_pct": 6.77,
+      "fills": 1441,
+      "skipped": 22,
+      "shares": 28820.0
+    }
+  },
+  "daily": [
+    {
+      "day": "08-07",
+      "windows": 251,
+      "trades": 1291,
+      "win": 193,
+      "loss": 27,
+      "flat": 31,
+      "scenarios": {
+        "sim (no fee/lat)": {
+          "vol": 12021.58,
+          "fees": 381.23,
+          "pnl": 1698.42,
+          "fee_pct": 3.17,
+          "roi_pct": 14.13,
+          "fills": 1291,
+          "skipped": 0,
+          "shares": 25820.0
+        },
+        "+fees only": {
+          "vol": 12021.58,
+          "fees": 381.23,
+          "pnl": 1317.19,
+          "fee_pct": 3.17,
+          "roi_pct": 10.96,
+          "fills": 1291,
+          "skipped": 0,
+          "shares": 25820.0
+        },
+        "+fees +1c lat": {
+          "vol": 12206.98,
+          "fees": 381.83,
+          "pnl": 1051.19,
+          "fee_pct": 3.13,
+          "roi_pct": 8.61,
+          "fills": 1287,
+          "skipped": 4,
+          "shares": 25740.0
+        },
+        "+fees +2c lat": {
+          "vol": 12409.78,
+          "fees": 382.24,
+          "pnl": 787.98,
+          "fee_pct": 3.08,
+          "roi_pct": 6.35,
+          "fills": 1284,
+          "skipped": 7,
+          "shares": 25680.0
+        },
+        "+fees +3c lat": {
+          "vol": 12502.78,
+          "fees": 381.63,
+          "pnl": 535.59,
+          "fee_pct": 3.05,
+          "roi_pct": 4.28,
+          "fills": 1275,
+          "skipped": 16,
+          "shares": 25500.0
+        }
+      }
+    },
+    {
+      "day": "08-08",
+      "windows": 183,
+      "trades": 172,
+      "win": 92,
+      "loss": 20,
+      "flat": 71,
+      "scenarios": {
+        "sim (no fee/lat)": {
+          "vol": 1729.6,
+          "fees": 51.15,
+          "pnl": 590.4,
+          "fee_pct": 2.96,
+          "roi_pct": 34.14,
+          "fills": 172,
+          "skipped": 0,
+          "shares": 3440.0
+        },
+        "+fees only": {
+          "vol": 1729.6,
+          "fees": 51.15,
+          "pnl": 539.25,
+          "fee_pct": 2.96,
+          "roi_pct": 31.18,
+          "fills": 172,
+          "skipped": 0,
+          "shares": 3440.0
+        },
+        "+fees +1c lat": {
+          "vol": 1691.2,
+          "fees": 50.66,
+          "pnl": 498.14,
+          "fee_pct": 3.0,
+          "roi_pct": 29.45,
+          "fills": 168,
+          "skipped": 4,
+          "shares": 3360.0
+        },
+        "+fees +2c lat": {
+          "vol": 1706.6,
+          "fees": 50.5,
+          "pnl": 462.9,
+          "fee_pct": 2.96,
+          "roi_pct": 27.12,
+          "fills": 167,
+          "skipped": 5,
+          "shares": 3340.0
+        },
+        "+fees +3c lat": {
+          "vol": 1721.8,
+          "fees": 50.31,
+          "pnl": 427.89,
+          "fee_pct": 2.92,
+          "roi_pct": 24.85,
+          "fills": 166,
+          "skipped": 6,
+          "shares": 3320.0
+        }
+      }
+    }
+  ]
+}

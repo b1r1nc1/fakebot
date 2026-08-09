@@ -1,0 +1,1361 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Takerner Signal Dashboard</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js"></script>
+<style>
+:root{
+  --bg:#0a0c10; --bg2:#111420; --bg3:#181d2a; --bg4:#1f2535;
+  --border:#242d42; --border2:#2e3a55;
+  --txt:#d0dcea; --txt2:#5a6a88; --txt3:#8899b8;
+  --up:#00c9a7; --dn:#ff4d6a; --gold:#f5c542;
+  --blue:#4a9eff; --purple:#b48eff; --orange:#ff9144;
+  --sidebar:272px;
+  --radius:6px;
+  --ease:cubic-bezier(.4,0,.2,1);
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{height:100%;overflow:hidden}
+body{
+  background:var(--bg);color:var(--txt);
+  font-family:'JetBrains Mono',monospace;
+  display:grid;
+  grid-template-rows:48px 1fr 1fr 1fr 1fr;
+  grid-template-columns:1fr var(--sidebar);
+  grid-template-areas:
+    "hdr hdr"
+    "prob-wrap sidebar"
+    "p3s-wrap sidebar"
+    "avg-wrap sidebar"
+    "price-wrap sidebar";
+  height:100vh;
+}
+/* ── Header ── */
+#hdr{
+  grid-area:hdr;
+  background:var(--bg2);
+  border-bottom:1px solid var(--border);
+  display:flex;align-items:center;gap:10px;padding:0 16px;
+  font-size:12px;flex-shrink:0;overflow:hidden;
+  box-shadow:0 1px 0 rgba(0,0,0,.4);
+}
+#hdr .brand{
+  font-weight:700;font-size:13px;
+  background:linear-gradient(135deg,var(--blue),var(--purple));
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;
+  letter-spacing:.5px;white-space:nowrap;flex-shrink:0;
+}
+#live-dot{width:6px;height:6px;border-radius:50%;background:#333;flex-shrink:0;transition:all .4s var(--ease)}
+#live-dot.live{background:var(--up);box-shadow:0 0 8px var(--up)}
+#live-dot.dead{background:var(--dn)}
+.hd-sep{width:1px;height:16px;background:var(--border);flex-shrink:0;opacity:.6}
+.hd-item{display:flex;flex-direction:column;align-items:flex-start;white-space:nowrap;flex-shrink:0}
+.hd-item .lbl{font-size:9px;color:var(--txt2);letter-spacing:.3px;line-height:1.2}
+.hd-item .val{font-size:12px;font-weight:600;color:var(--txt);line-height:1.3;transition:color .2s var(--ease)}
+.hd-item .val.up{color:var(--up)}
+.hd-item .val.dn{color:var(--dn)}
+.hd-item .val.gold{color:var(--gold)}
+.hd-item .val.purple{color:var(--purple)}
+#hdr-slug{font-size:10px;color:var(--txt2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;flex:1}
+#conn{font-size:10px;margin-left:4px;white-space:nowrap;flex-shrink:0;transition:color .3s}
+#conn.g{color:var(--up)}
+#conn.r{color:var(--dn)}
+/* ── Charts ── */
+#prob-wrap{grid-area:prob-wrap;position:relative;min-height:0;background:var(--bg)}
+#p3s-wrap{grid-area:p3s-wrap;position:relative;min-height:0;background:var(--bg);border-top:1px solid var(--border)}
+#p3s-chart{position:absolute;inset:0}
+#avg-wrap{grid-area:avg-wrap;position:relative;min-height:0;background:var(--bg);border-top:1px solid var(--border)}
+#price-wrap{grid-area:price-wrap;position:relative;min-height:0;background:var(--bg);border-top:1px solid var(--border)}
+#prob-chart,#price-chart,#avg-chart{position:absolute;inset:0}
+#btc-canvas{position:absolute;inset:0;width:100%;height:100%}
+.chart-label{
+  position:absolute;top:6px;left:10px;
+  font-size:9px;color:var(--txt2);z-index:5;pointer-events:none;
+  display:flex;align-items:center;gap:8px;letter-spacing:.2px;
+  background:rgba(10,12,16,.7);padding:3px 8px;border-radius:4px;
+  backdrop-filter:blur(4px);
+}
+/* ── Sidebar ── */
+#sidebar{
+  grid-area:sidebar;
+  background:var(--bg2);
+  border-left:1px solid var(--border);
+  display:flex;flex-direction:column;overflow:hidden;
+}
+#gauge-wrap{
+  flex-shrink:0;
+  display:flex;flex-direction:column;align-items:center;
+  padding:14px 12px 8px;border-bottom:1px solid var(--border);
+  gap:8px;
+}
+#gauge-svg{width:120px;height:120px}
+.gauge-bg{fill:none;stroke:var(--bg4);stroke-width:8}
+.gauge-bar{fill:none;stroke:var(--up);stroke-width:8;stroke-linecap:round;
+  stroke-dasharray:439.82;stroke-dashoffset:439.82;
+  transform:rotate(-90deg);transform-origin:50% 50%;
+  transition:stroke-dashoffset .5s var(--ease),stroke .4s var(--ease)}
+.gauge-center{display:flex;flex-direction:column;align-items:center}
+#gauge-pct{font-size:22px;font-weight:700;color:var(--gold);letter-spacing:-1px}
+#gauge-dir{font-size:10px;color:var(--txt2);margin-top:2px;letter-spacing:.5px}
+#timer-wrap{width:100%;padding:0}
+#timer-bar-bg{height:2px;background:var(--bg4);border-radius:2px;overflow:hidden}
+#timer-fill{height:100%;width:0%;background:linear-gradient(90deg,var(--blue),var(--purple));border-radius:2px;transition:width .6s var(--ease)}
+#timer-meta{display:flex;justify-content:space-between;margin-top:3px;font-size:9px;color:var(--txt2)}
+/* ── Dir bars ── */
+#dir-bars{
+  flex-shrink:0;padding:8px 12px 10px;border-bottom:1px solid var(--border);
+  display:flex;flex-direction:column;gap:6px;
+}
+.dir-row{display:flex;align-items:center;gap:7px;font-size:10px}
+.dir-row .dlbl{color:var(--txt2);width:26px;flex-shrink:0;letter-spacing:.2px}
+.dir-bar-bg{flex:1;height:5px;background:var(--bg4);border-radius:3px;overflow:hidden}
+.dir-bar-fill{height:100%;width:50%;border-radius:3px;transition:width .4s var(--ease),background .3s var(--ease)}
+.dir-row .dval{width:38px;text-align:right;font-weight:600;font-size:10px}
+/* ── Info grid ── */
+#info-grid{
+  flex-shrink:0;
+  display:grid;grid-template-columns:1fr 1fr;gap:1px;
+  background:var(--border);border-bottom:1px solid var(--border);
+}
+.ic{background:var(--bg2);padding:5px 8px;transition:background .15s}
+.ic:hover{background:var(--bg3)}
+.ic .lbl{font-size:8px;color:var(--txt2);text-transform:uppercase;letter-spacing:.6px}
+.ic .val{font-size:12px;font-weight:600;color:var(--txt);margin-top:2px;transition:color .2s var(--ease)}
+.ic .val.pos{color:var(--up)}
+.ic .val.neg{color:var(--dn)}
+/* ── Holdings ── */
+#hold-panel{flex-shrink:0;border-bottom:1px solid var(--border);padding:7px 12px 8px}
+#hold-panel .ph{font-size:8px;color:var(--txt2);margin-bottom:5px;font-weight:700;letter-spacing:.8px;text-transform:uppercase}
+.hold-row{display:flex;align-items:center;gap:5px;font-size:10px;padding:2px 0;transition:opacity .2s}
+.hold-row .dir{width:24px;font-weight:700;font-size:9px;letter-spacing:.3px}
+.hold-row .dir.up{color:var(--up)}
+.hold-row .dir.dn{color:var(--dn)}
+.hold-row .sh{color:var(--txt);min-width:48px}
+.hold-row .avg{color:var(--txt2);min-width:48px}
+.hold-ur{font-weight:600;font-size:10px;margin-left:auto;transition:color .3s var(--ease)}
+.hold-ur.pos{color:var(--up)}
+.hold-ur.neg{color:var(--dn)}
+.hold-ur.neu{color:var(--txt2)}
+#hold-lock{font-size:10px;margin-top:4px;color:var(--txt2);padding-top:4px;border-top:1px solid var(--border)}
+#hold-lock .lv{font-weight:700;transition:color .3s var(--ease)}
+#hold-lock .lv.pos{color:var(--gold)}
+#hold-lock .lv.neg{color:var(--dn)}
+/* ── Trade log ── */
+#log-panel{flex:1;overflow:hidden;display:flex;flex-direction:column;min-height:0}
+#log-panel .ph{font-size:8px;color:var(--txt2);padding:5px 12px 3px;font-weight:700;letter-spacing:.8px;text-transform:uppercase;flex-shrink:0;display:flex;justify-content:space-between;align-items:center}
+#log-panel .ph .hist-btn{
+  font-size:8px;padding:2px 6px;background:var(--bg3);border:1px solid var(--border2);
+  color:var(--txt2);border-radius:var(--radius);cursor:pointer;font-family:inherit;
+  transition:all .15s var(--ease);letter-spacing:.3px;
+}
+#log-panel .ph .hist-btn:hover{background:var(--bg4);color:var(--txt);border-color:var(--blue)}
+#trade-log{flex:1;overflow-y:auto;padding:0 4px 4px}
+#trade-log::-webkit-scrollbar{width:2px}
+#trade-log::-webkit-scrollbar-track{background:transparent}
+#trade-log::-webkit-scrollbar-thumb{background:var(--border2);border-radius:2px}
+.tl-row{
+  display:flex;align-items:center;gap:4px;font-size:9px;
+  padding:3px 6px;border-radius:var(--radius);margin:1px 0;
+  border:1px solid transparent;
+  animation:fadeIn .2s var(--ease);
+}
+@keyframes fadeIn{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
+.tl-row.buy-up{background:rgba(0,201,167,.07);border-color:rgba(0,201,167,.18)}
+.tl-row.buy-dn{background:rgba(255,77,106,.07);border-color:rgba(255,77,106,.18)}
+.tl-row.hedge{background:rgba(245,197,66,.07);border-color:rgba(245,197,66,.18)}
+.tl-row.stoploss{background:rgba(74,158,255,.07);border-color:rgba(74,158,255,.18)}
+.tl-row .tdir{font-weight:700;width:20px;font-size:8px;letter-spacing:.3px}
+.tl-row .tdir.up{color:var(--up)}
+.tl-row .tdir.dn{color:var(--dn)}
+.tl-row .tdir.hd{color:var(--gold)}
+.tl-row .tdir.sl{color:var(--blue)}
+.tl-row .task{color:var(--txt2);font-size:8px}
+.tl-row .tprice{color:var(--txt);min-width:38px}
+.tl-row .tev{margin-left:auto;font-size:8px;font-weight:600}
+.tl-row .tev.pos{color:var(--up)}
+.tl-row .tev.neg{color:var(--dn)}
+.tl-row .ttime{color:var(--txt2);font-size:8px;min-width:36px;text-align:right}
+/* ── Stats bar ── */
+#stats-bar{
+  flex-shrink:0;display:flex;align-items:center;gap:6px;
+  padding:5px 12px;background:var(--bg3);border-top:1px solid var(--border);
+  font-size:9px;color:var(--txt2);flex-wrap:wrap;
+  letter-spacing:.2px;
+}
+#stats-bar .sv{font-weight:700;transition:color .2s}
+#stats-bar .sv.g{color:var(--up)}
+#stats-bar .sv.r{color:var(--dn)}
+/* ── History modal ── */
+#hist-modal{display:none;position:fixed;inset:0;background:rgba(0,0,0,.8);align-items:center;justify-content:center;z-index:100;backdrop-filter:blur(6px)}
+#hist-mbox{position:relative;background:var(--bg2);border:1px solid var(--border);border-radius:10px;width:min(1900px,calc(100vw - 12px));max-height:92vh;display:flex;flex-direction:column;box-shadow:0 24px 60px rgba(0,0,0,.6)}
+#hist-mhdr{display:flex;justify-content:space-between;align-items:center;padding:14px 18px;border-bottom:1px solid var(--border);font-weight:600;font-size:13px}
+#hist-mhdr button{background:var(--bg3);border:1px solid var(--border);color:var(--txt2);padding:4px 12px;border-radius:var(--radius);cursor:pointer;font-size:12px;font-family:inherit;transition:all .15s var(--ease)}
+#hist-mhdr button:hover{background:var(--bg4);color:var(--txt)}
+.hist-actions{display:flex;align-items:center;gap:8px}
+.hist-actions .mini{font-size:11px;padding:4px 10px}
+.hist-tabs{display:none;align-items:center;gap:4px;background:var(--bg3);border:1px solid var(--border);border-radius:var(--radius);padding:2px}
+.hist-tab{background:transparent!important;border:0!important;color:var(--txt2)!important;padding:5px 14px!important;border-radius:4px!important;font-size:11px!important;min-width:64px}
+.hist-tab.active{background:var(--bg4)!important;color:var(--gold)!important}
+.hist-click{cursor:pointer}
+.hist-click td:first-child{color:var(--blue)}
+#hist-mbody{overflow-y:auto;overflow-x:auto;padding:10px 12px}
+#hist-mbody::-webkit-scrollbar{width:4px}
+#hist-mbody::-webkit-scrollbar-track{background:transparent}
+#hist-mbody::-webkit-scrollbar-thumb{background:var(--border2);border-radius:4px}
+#hist-table{width:max-content;min-width:100%;border-collapse:collapse;table-layout:auto;font-size:11px}
+#hist-table th{background:var(--bg3);color:var(--txt2);padding:6px 8px;text-align:left;border-bottom:1px solid var(--border);font-weight:600;white-space:nowrap;font-size:10px;letter-spacing:0;overflow:visible;text-overflow:clip}
+#hist-table th.sortable{cursor:pointer;user-select:none}
+#hist-table th.sortable:hover,#hist-table th.sortable.active{color:var(--txt);background:var(--bg4)}
+#hist-table th .sort-arrow{margin-left:4px;color:var(--blue);font-size:9px}
+#hist-table td{padding:5px 8px;border-bottom:1px solid var(--border);color:var(--txt);white-space:nowrap;transition:background .1s;overflow:visible;text-overflow:clip}
+#hist-table th:nth-child(1),#hist-table td:nth-child(1){width:34px}
+#hist-table th:nth-child(2),#hist-table td:nth-child(2){min-width:120px}
+#hist-table tr:hover td{background:var(--bg3)}
+#hist-table .g{color:var(--up)}
+#hist-table .r{color:var(--dn)}
+#hist-table tfoot td{background:var(--bg3);font-weight:700;color:var(--gold)}
+/* ── Wait overlay ── */
+#wait{display:flex;align-items:center;justify-content:center;position:absolute;inset:0;background:var(--bg);z-index:10;font-size:13px;color:var(--txt2);pointer-events:none;letter-spacing:.5px}
+</style>
+</head>
+<body>
+
+<!-- Header -->
+<div id="hdr">
+      <span class="brand">📊 Takerner Signal (own P3S)</span>
+  <div id="live-dot"></div>
+  <div class="hd-sep"></div>
+  <div class="hd-item"><span class="lbl">Model P↑</span><span class="val gold" id="hd-prob">—</span></div>
+  <div class="hd-sep"></div>
+  <div class="hd-item"><span class="lbl">3s window</span><span class="val" id="hd-d3s">—</span></div>
+  <div class="hd-item"><span class="lbl">30s window</span><span class="val purple" id="hd-d30s">—</span></div>
+  <div class="hd-sep"></div>
+  <div class="hd-item" title="5m LGB+LSTM ensemble inference"><span class="lbl">5m pred</span><span class="val gold" id="hd-bi-dir">—</span></div>
+  <div class="hd-item" title="p_ens probability (>0.5 bullish)"><span class="lbl">P↑</span><span class="val" id="hd-bi-p">—</span></div>
+  <div class="hd-item" title="Hit rate for this confidence bucket (n=samples, pri=OOS prior)"><span class="lbl">Hit</span><span class="val gold" id="hd-bi-hit">—</span></div>
+  <div class="hd-sep"></div>
+  <div class="hd-item"><span class="lbl">UP ask</span><span class="val up" id="hd-up">—</span></div>
+  <div class="hd-item"><span class="lbl">DN ask</span><span class="val dn" id="hd-dn">—</span></div>
+  <div class="hd-sep"></div>
+  <div class="hd-item"><span class="lbl" id="hd-asset-label">BTC</span><span class="val" id="hd-btc">—</span></div>
+  <div class="hd-sep"></div>
+  <div class="hd-item"><span class="lbl">Left</span><span class="val" id="hd-rem">—</span></div>
+  <span id="hdr-slug">Waiting for signal...</span>
+  <span id="conn" class="r">⚡ Connecting...</span>
+</div>
+
+<!-- Top: Poly UP/DN ask -->
+<div id="prob-wrap">
+  <div id="wait">Waiting for data...</div>
+  <div id="prob-chart"></div>
+  <div class="chart-label">
+    <span style="color:#26a69a">■</span> UP ask&nbsp;
+    <span style="color:#ef5350">■</span> DN ask&nbsp;
+    <span style="color:#aaa">scale 0–1 (mid 0.50)</span>
+  </div>
+</div>
+
+<!-- P3S panel -->
+<div id="p3s-wrap">
+  <div id="p3s-chart"></div>
+  <div class="chart-label">
+    <span style="color:#4a9eff">─</span> Futures P3S (3s up/down prob)&nbsp;
+    <span style="color:#ff9f43">─</span> Spot P3S&nbsp;
+    <span style="color:#aaa">0.85 / 0.15 open</span>
+
+  </div>
+</div>
+
+<!-- Position size -->
+<div id="avg-wrap">
+  <div id="avg-chart"></div>
+  <div class="chart-label">
+    <span style="color:#26a69a">─</span> UP position&nbsp;
+    <span style="color:#ef5350">─</span> DN position
+  </div>
+</div>
+
+<!-- BTC price -->
+<div id="price-wrap">
+  <div id="btc-chart" style="position:absolute;inset:0;width:100%;height:100%"></div>
+  <div class="chart-label">
+    <span style="color:#e3b341">■</span> <span id="price-legend-asset">BTC/USDT</span> Bybit linear last&nbsp;
+    <span style="color:#26a69a">●</span> UP buy&nbsp;
+    <span style="color:#ef5350">●</span> DN buy&nbsp;
+    <span style="color:#f5c542">◆</span> Hedge
+  </div>
+</div>
+
+<!-- Sidebar -->
+<div id="sidebar">
+  <!-- gauge -->
+  <div id="gauge-wrap">
+    <svg id="gauge-svg" viewBox="0 0 160 160">
+      <circle class="gauge-bg" cx="80" cy="80" r="70"/>
+      <circle class="gauge-bar" id="gauge-bar" cx="80" cy="80" r="70"/>
+      <foreignObject x="25" y="48" width="110" height="64">
+        <div xmlns="http://www.w3.org/1999/xhtml" class="gauge-center">
+          <span id="gauge-pct">—</span>
+          <span id="gauge-dir">Waiting</span>
+        </div>
+      </foreignObject>
+    </svg>
+    <div id="timer-wrap">
+      <div id="timer-bar-bg"><div id="timer-fill"></div></div>
+      <div id="timer-meta"><span>Window progress</span><span id="timer-lbl">—</span></div>
+    </div>
+  </div>
+
+  <!-- direction bars -->
+  <div id="dir-bars">
+    <div class="dir-row">
+      <span class="dlbl">3s</span>
+      <div class="dir-bar-bg"><div class="dir-bar-fill" id="bar-3s"></div></div>
+      <span class="dval" id="val-3s">—</span>
+    </div>
+    <div class="dir-row">
+      <span class="dlbl">30s</span>
+      <div class="dir-bar-bg"><div class="dir-bar-fill" id="bar-30s"></div></div>
+      <span class="dval" id="val-30s">—</span>
+    </div>
+  </div>
+
+  <!-- info grid -->
+  <div id="info-grid">
+    <div class="ic"><div class="lbl">UP ask</div><div class="val pos" id="ic-up">—</div></div>
+    <div class="ic"><div class="lbl">DN ask</div><div class="val neg" id="ic-dn">—</div></div>
+    <div class="ic" style="min-width:0">
+      <div class="lbl"><span id="ic-asset-label">BTC</span> price</div>
+      <div class="val" id="ic-btc">—</div>
+      <div style="display:flex;gap:6px;margin-top:2px;font-size:9px;color:var(--txt2)">
+        <span>Open <span id="ic-open" style="color:#aaa">—</span></span>
+        <span>GAP <span id="ic-gap" style="color:#aaa">—</span></span>
+      </div>
+    </div>
+    <div class="ic"><div class="lbl">Seconds left</div><div class="val" id="ic-rem">—</div></div>
+  </div>
+
+  <!-- holdings -->
+  <div id="hold-panel">
+    <div class="ph" style="display:flex;align-items:center">Position
+      <span id="trend-badge" style="margin-left:auto;font-size:9px;font-weight:700;padding:2px 7px;border-radius:4px;display:none;letter-spacing:.3px"></span>
+    </div>
+    <div class="hold-row">
+      <span class="dir up">UP</span>
+      <span class="sh" id="h-up-sh">0 sh</span>
+      <span class="avg" id="h-up-avg">—</span>
+      <span class="hold-ur neu" id="h-up-ur">—</span>
+    </div>
+    <div class="hold-row">
+      <span class="dir dn">DN</span>
+      <span class="sh" id="h-dn-sh">0 sh</span>
+      <span class="avg" id="h-dn-avg">—</span>
+      <span class="hold-ur neu" id="h-dn-ur">—</span>
+    </div>
+    <div id="hold-lock">Total cost: <span class="lv neu" id="h-lock">—</span></div>
+  </div>
+
+
+  <!-- trade log -->
+  <div id="log-panel">
+    <div class="ph">
+      <span>Trade log</span>
+      <button class="hist-btn" onclick="openHistModal()">📋 History</button>
+    </div>
+    <div id="trade-log"></div>
+  </div>
+
+  <!-- stats -->
+  <div id="stats-bar">
+    <span>Tot</span><span class="sv" id="s-tot">0</span>
+    <span>W</span><span class="sv g" id="s-win">0</span>
+    <span>L</span><span class="sv r" id="s-los">0</span>
+    <span>WR</span><span class="sv" id="s-wr">—</span>
+    <span>PnL</span><span class="sv" id="s-pnl">—</span>
+    <span id="stats-last" style="margin-left:auto;color:var(--txt2)"></span>
+  </div>
+</div>
+
+<!-- History Modal -->
+<div id="hist-modal">
+  <div id="hist-mbox">
+    <div id="hist-mhdr">
+      <span>📋 History</span>
+      <div class="hist-actions">
+        <div class="hist-tabs">
+          <button id="hist-tab-race" class="hist-tab active" onclick="setHistMode('race')">Race</button>
+          <button id="hist-tab-norace" class="hist-tab" onclick="setHistMode('norace')">No race</button>
+        </div>
+        <button onclick="closeHistModal()">✕</button>
+      </div>
+    </div>
+    <div id="hist-mbody">
+      <div id="hist-loading" style="text-align:center;padding:40px;color:var(--txt2)">Loading...</div>
+      <table id="hist-table" style="display:none">
+        <thead id="hist-thead"><tr>
+          <th>#</th><th>Strategy</th><th>Window</th><th>Time</th>
+          <th>UP sh</th><th>UP avg</th><th>UP trig</th><th>DN sh</th><th>DN avg</th><th>DN trig</th>
+          <th>Hedge</th><th>Winner</th><th>Result</th><th>Fee</th><th>PnL</th><th>Trig PnL</th><th>PnL/Fee</th>
+        </tr></thead>
+        <tbody id="hist-tbody"></tbody>
+        <tfoot id="hist-tfoot"></tfoot>
+      </table>
+    </div>
+  </div>
+</div>
+
+<script>
+// ══════════════════════════════════════════════════
+// LightweightCharts — 上图：概率 + Poly ask
+// ══════════════════════════════════════════════════
+const CHART_BASE = {
+  layout:{ background:{type:'solid',color:'#0d0f14'}, textColor:'#60708a' },
+  grid:{ vertLines:{color:'#1e2332'}, horzLines:{color:'#1e2332'} },
+  crosshair:{ mode: LightweightCharts.CrosshairMode.Normal },
+  rightPriceScale:{ borderColor:'#2a3045' },
+  // Denser bars → more history visible (was default ~6, left a short window)
+  timeScale:{
+    borderColor:'#2a3045',
+    timeVisible:true,
+    secondsVisible:true,
+    rightOffset: 8,
+    barSpacing: 2.5,
+    minBarSpacing: 0.4,
+  },
+  handleScroll:true, handleScale:true,
+};
+
+const probEl  = document.getElementById('prob-chart');
+
+// Top chart: Poly UP/DN ask — fixed 0~1 scale (markets open near 0.50)
+const probChart = LightweightCharts.createChart(probEl, Object.assign({}, CHART_BASE, {
+  width: probEl.clientWidth || 800,
+  height: probEl.clientHeight || 80,
+  leftPriceScale:{ visible:false },
+  rightPriceScale:{ visible:true, borderColor:'#2a3045', autoScale:true, scaleMargins:{top:0.05,bottom:0.05} },
+  timeScale:{ borderColor:'#2a3045', timeVisible:true, secondsVisible:true, visible:false, rightOffset:8, barSpacing:2.5, minBarSpacing:0.4 },
+  handleScroll:true, handleScale:true,
+}));
+
+// Poly ask series (right axis)
+const upAskSeries = probChart.addLineSeries({
+  color:'#26a69a', lineWidth:2, priceScaleId:'right',
+  lastValueVisible:true, priceLineVisible:false, title:'UP',
+  crosshairMarkerVisible:true, crosshairMarkerRadius:4,
+  priceFormat:{ type:'price', precision:2, minMove:0.01 },
+});
+const dnAskSeries = probChart.addLineSeries({
+  color:'#ef5350', lineWidth:2, priceScaleId:'right',
+  lastValueVisible:true, priceLineVisible:false, title:'DN',
+  crosshairMarkerVisible:true, crosshairMarkerRadius:4,
+  priceFormat:{ type:'price', precision:2, minMove:0.01 },
+});
+// Invisible anchors lock Y-axis to full 0~1 (so scale starts at 50¢ mid, not 0)
+const askAnchor = probChart.addLineSeries({
+  color:'transparent', lineWidth:0,
+  priceScaleId:'right',
+  lastValueVisible:false, priceLineVisible:false,
+  crosshairMarkerVisible:false,
+  autoscaleInfoProvider: () => ({ priceRange:{ minValue:0, maxValue:1 } }),
+});
+probChart.priceScale('right').applyOptions({ autoScale:true, scaleMargins:{top:0.04, bottom:0.04} });
+upAskSeries.createPriceLine({
+  price:0.50, color:'rgba(160,170,190,0.35)', lineWidth:1, lineStyle:2,
+  title:'', axisLabelVisible:false,
+});
+
+function _lockProbAxis(){
+  probChart.priceScale('right').applyOptions({ autoScale:true, scaleMargins:{top:0.04, bottom:0.04} });
+}
+
+// P3S panel — fixed 0~1
+const p3sEl = document.getElementById('p3s-chart');
+const p3sChart = LightweightCharts.createChart(p3sEl, Object.assign({}, CHART_BASE, {
+  width: p3sEl.clientWidth || 800,
+  height: p3sEl.clientHeight || 80,
+  leftPriceScale:{ visible:false },
+  rightPriceScale:{ visible:true, borderColor:'#2a3045', autoScale:false, scaleMargins:{top:0.05,bottom:0.05} },
+  timeScale:{ borderColor:'#2a3045', timeVisible:true, secondsVisible:true, visible:false, rightOffset:8, barSpacing:2.5, minBarSpacing:0.4 },
+  handleScroll:true, handleScale:true,
+}));
+const p3sSpotSeries = p3sChart.addLineSeries({
+  color:'#ff9f43', lineWidth:1, lineStyle:2,
+  priceScaleId:'right',
+  lineType: LightweightCharts.LineType ? LightweightCharts.LineType.WithSteps : 0,
+  lastValueVisible:true, priceLineVisible:false, title:'p3s-spot-reset',
+  crosshairMarkerVisible:true, crosshairMarkerRadius:2,
+});
+const p3sSeries = p3sChart.addLineSeries({
+  color:'#4a9eff', lineWidth:2, lineStyle:0,
+  priceScaleId:'right',
+  lineType: LightweightCharts.LineType ? LightweightCharts.LineType.WithSteps : 0,
+  lastValueVisible:true, priceLineVisible:false, title:'p3s-futures-reset',
+  crosshairMarkerVisible:true, crosshairMarkerRadius:3,
+});
+const p3sAnchor = p3sChart.addLineSeries({
+  color:'transparent', lineWidth:0,
+  priceScaleId:'right',
+  lastValueVisible:false, priceLineVisible:false,
+  crosshairMarkerVisible:false,
+  autoscaleInfoProvider: () => ({ priceRange:{ minValue:0, maxValue:1 } }),
+});
+p3sChart.priceScale('right').applyOptions({ autoScale:true, scaleMargins:{top:0.02, bottom:0.02} });
+p3sSeries.createPriceLine({ price:0.85, color:'rgba(38,198,154,0.5)', lineWidth:1, lineStyle:2, title:'', axisLabelVisible:false });
+p3sSeries.createPriceLine({ price:0.15, color:'rgba(239,83,80,0.5)',  lineWidth:1, lineStyle:2, title:'', axisLabelVisible:false });
+
+// Position size chart (synced with probChart time axis)
+const avgEl = document.getElementById('avg-chart');
+const avgChart = LightweightCharts.createChart(avgEl, Object.assign({}, CHART_BASE, {
+  leftPriceScale:{ visible:false },
+  rightPriceScale:{ visible:true, borderColor:'#2a3045', autoScale:true, scaleMargins:{top:0.15,bottom:0.15} },
+  timeScale:{ borderColor:'#2a3045', timeVisible:true, secondsVisible:true, visible:false, rightOffset:8, barSpacing:2.5, minBarSpacing:0.4 },
+  handleScroll:true, handleScale:true,
+}));
+const upAvgSeries = avgChart.addLineSeries({
+  color:'#26a69a', lineWidth:2, priceScaleId:'right',
+  lastValueVisible:true, priceLineVisible:false, title:'UP',
+  crosshairMarkerVisible:false,
+  priceFormat:{ type:'price', precision:2, minMove:0.01 },
+});
+const dnAvgSeries = avgChart.addLineSeries({
+  color:'#ef5350', lineWidth:2, priceScaleId:'right',
+  lastValueVisible:true, priceLineVisible:false, title:'DN',
+  crosshairMarkerVisible:false,
+  priceFormat:{ type:'price', precision:2, minMove:0.01 },
+});
+const upAvgData = [];
+const dnAvgData = [];
+
+// ══════════════════════════════════════════════════
+// 下图：BTC 价格 LightweightCharts（与上面三图同步）
+// ══════════════════════════════════════════════════
+const btcEl   = document.getElementById('btc-chart');
+const btcChart = LightweightCharts.createChart(btcEl, Object.assign({}, CHART_BASE, {
+  height: btcEl.clientHeight || 80,
+  leftPriceScale:{ visible:false },
+  rightPriceScale:{ visible:true, borderColor:'#2a3045', autoScale:true, scaleMargins:{top:0.08,bottom:0.08} },
+  timeScale:{ borderColor:'#2a3045', timeVisible:true, secondsVisible:true, visible:true, rightOffset:8, barSpacing:2.5, minBarSpacing:0.4 },
+  handleScroll:true, handleScale:true,
+}));
+const btcSeries = btcChart.addAreaSeries({
+  lineColor:'#e3b341',
+  topColor:'rgba(227,179,65,0.15)',
+  bottomColor:'rgba(227,179,65,0.0)',
+  lineWidth:2,
+  priceScaleId:'right',
+  lastValueVisible:true, priceLineVisible:false, title:'BTC',
+  crosshairMarkerVisible:true, crosshairMarkerRadius:3,
+});
+
+function btcPush(price, ts_ms){
+  const ts = ts_ms / 1000;
+  btcSeries.update({ time: ts, value: price });
+}
+const btcPriceData = [];
+let _btcDirty = false;
+function btcDraw(){ /* no-op, LightweightCharts handles rendering */ }
+// dummy btcCtx to avoid reference errors in new_slug handler
+const btcCtx = { clearRect(){} };
+const btcCanvas = { width:0, height:0 };
+
+// 四图时间轴同步：prob ↔ p3s ↔ avg ↔ btc
+let _syncingRange = false;
+const _allCharts = [probChart, p3sChart, avgChart, btcChart];
+function _syncRange(src, r){
+  if(_syncingRange || !r) return;
+  _syncingRange = true;
+  for(const c of _allCharts){ if(c !== src){ try{ c.timeScale().setVisibleLogicalRange(r); }catch(e){} } }
+  _syncingRange = false;
+}
+probChart.timeScale().subscribeVisibleLogicalRangeChange(r => _syncRange(probChart, r));
+p3sChart.timeScale().subscribeVisibleLogicalRangeChange(r  => _syncRange(p3sChart,  r));
+avgChart.timeScale().subscribeVisibleLogicalRangeChange(r  => _syncRange(avgChart,  r));
+btcChart.timeScale().subscribeVisibleLogicalRangeChange(r  => _syncRange(btcChart,  r));
+
+// Chart: plot EVERY SSE tick (queue) using event timestamps — no 50Hz latest-only loss
+let _pendingTick = null;
+let _chartQueue = [];
+const CHART_QUEUE_MAX = 8000;
+let _lastDomTick = null;
+let _lastDomTime = 0;
+const DOM_THROTTLE_MS = 50;
+const CHART_FLUSH_MS = 8;
+let _lastChartTime = 0;
+
+function pushChartTick(d){
+  if(!d) return;
+  let ts = (d.ts != null ? (+d.ts) / 1000 : Date.now() / 1000);
+  if(!(ts > 0)) ts = Date.now() / 1000;
+  // LightweightCharts requires strictly increasing times
+  if(ts <= _lastChartTime) ts = _lastChartTime + 0.0005;
+  _lastChartTime = ts;
+
+  if(d.up_ask != null && d.up_ask > 0 && d.up_ask < 1){
+    _lastUpAsk = d.up_ask;
+  }
+  if(d.dn_ask != null && d.dn_ask > 0 && d.dn_ask < 1){
+    _lastDnAsk = d.dn_ask;
+  }
+  // Always plot both sides — seed/carry 0.50 so DN never starts at 0
+  const upVal = (_lastUpAsk != null) ? _lastUpAsk : 0.5;
+  const dnVal = (_lastDnAsk != null) ? _lastDnAsk : 0.5;
+  {
+    const up = {time: ts, value: upVal};
+    upAskData.push(up);
+    if(upAskData.length > MAX_PTS) upAskData.shift();
+    upAskSeries.update(up);
+  }
+  {
+    const dn = {time: ts, value: dnVal};
+    dnAskData.push(dn);
+    if(dnAskData.length > MAX_PTS) dnAskData.shift();
+    dnAskSeries.update(dn);
+  }
+  askAnchor.update({time: ts, value: 0.5});
+  // Include 0.00 and 1.00 — old `>0 && <1` filter dropped saturated P3S and left a chart gap
+  const p3sFutRaw = +d.prob_dir_3s_futures_reset;
+  const yuceRaw = +d.yuce_prob;
+  let p3sFut = Number.isFinite(p3sFutRaw) && p3sFutRaw >= 0 && p3sFutRaw <= 1 ? p3sFutRaw : null;
+  if(p3sFut == null && Number.isFinite(yuceRaw) && yuceRaw >= 0 && yuceRaw <= 1){
+    p3sFut = yuceRaw;
+  }
+  if(p3sFut != null){
+    _lastP3sFut = p3sFut;
+  }
+  // Always extend the line to this tick (carry last value) so P3S tracks BTC time
+  if(_lastP3sFut != null){
+    const p3 = {time: ts, value: _lastP3sFut};
+    p3sData.push(p3);
+    if(p3sData.length > MAX_PTS) p3sData.shift();
+    p3sSeries.update(p3);
+    p3sAnchor.update({time: ts, value: 0.5});
+  }
+  const p3sSpotRaw = +d.prob_dir_3s_spot_reset;
+  // Spot may be intentionally 0 (zero_spot); still plot when in [0,1]
+  const p3sSpotNow = Number.isFinite(p3sSpotRaw) && p3sSpotRaw >= 0 && p3sSpotRaw <= 1 ? p3sSpotRaw : null;
+  if(p3sSpotNow != null){
+    _lastP3sSpot = p3sSpotNow;
+    const p3sSpot = {time: ts, value: p3sSpotNow};
+    p3sSpotData.push(p3sSpot);
+    if(p3sSpotData.length > MAX_PTS) p3sSpotData.shift();
+    p3sSpotSeries.update(p3sSpot);
+  }
+  {
+    const upSh = (_posUp && _posUp.shares > 0) ? _posUp.shares : 0;
+    const dnSh = (_posDn && _posDn.shares > 0) ? _posDn.shares : 0;
+    const upPt = {time: ts, value: upSh};
+    const dnPt = {time: ts, value: dnSh};
+    upAvgData.push(upPt);
+    dnAvgData.push(dnPt);
+    if(upAvgData.length > MAX_PTS) upAvgData.shift();
+    if(dnAvgData.length > MAX_PTS) dnAvgData.shift();
+    upAvgSeries.update(upPt);
+    dnAvgSeries.update(dnPt);
+  }
+  if(d.btc_price != null && d.btc_price > 0){
+    btcPush(d.btc_price, Math.round(ts * 1000));
+    _btcAbsIdx++;
+  }
+}
+
+function flushChartQueue(){
+  if(document.hidden) return;
+  // Cap work per flush so UI stays responsive under burst load
+  let n = 0;
+  const maxPerFlush = 400;
+  while(_chartQueue.length && n < maxPerFlush){
+    pushChartTick(_chartQueue.shift());
+    n++;
+  }
+  // If still backlog, drop oldest half to stay real-time
+  if(_chartQueue.length > CHART_QUEUE_MAX){
+    _chartQueue.splice(0, _chartQueue.length - Math.floor(CHART_QUEUE_MAX / 2));
+  }
+}
+setInterval(flushChartQueue, CHART_FLUSH_MS);
+
+function mainLoop(){
+  // 后台标签页不渲染，省电 & 省 CPU
+  if(document.hidden){
+    requestAnimationFrame(mainLoop);
+    return;
+  }
+
+  // 1. 处理待渲染 tick（按 100ms 节流，非必要不走 DOM/chart update）
+  const d = _pendingTick;
+  const nowTs = performance.now();
+  if(d !== null && d !== _lastDomTick && (nowTs - _lastDomTime) >= DOM_THROTTLE_MS){
+    _pendingTick = null;
+    _lastDomTick = d;
+    _lastDomTime = nowTs;
+    const ts = d.ts / 1000;
+    // 图表数据由固定50Hz循环统一抽样，SSE不直接画线。
+
+    // ── Gauge
+    if(d.yuce_prob != null && d.yuce_prob >= 0){
+      updateGauge(d.yuce_prob);
+      // scrollToRealTime 限频：最多每秒一次，避免每 tick 触发 LightweightCharts 内部重绘
+      const _now = Date.now();
+      if(_now - _lastScrollRealTime > 1000){
+        _lastScrollRealTime = _now;
+        probChart.timeScale().scrollToRealTime();
+        p3sChart.timeScale().scrollToRealTime();
+      }
+    }
+
+    // ── DOM 批量更新（持仓不在这里，由 position 事件单独刷）
+    if(d.btc_price != null && d.btc_price > 0){
+      _set('hd-btc', '$' + d.btc_price.toLocaleString('en-US',{maximumFractionDigits:1}));
+      _set('ic-btc', '$' + d.btc_price.toFixed(1));
+    }
+    updHdr(d);
+    updDirBars(d);
+    updInfoGrid(d);
+    if(d.time_rem != null) updateTimer(d.time_rem);
+    qs('wait').style.display = 'none';
+    qs('live-dot').className = 'live';
+  }
+
+  // 2. Canvas 绘制（dirty 时才画）
+  btcDraw();
+
+  requestAnimationFrame(mainLoop);
+}
+requestAnimationFrame(mainLoop);
+
+let _btcMarkers  = [];
+let _probMarkers = [];
+let _btcAbsIdx   = 0;
+let _lastScrollRealTime = 0;   // scrollToRealTime 限频计时器
+
+// ══════════════════════════════════════════════════
+// 状态
+// ══════════════════════════════════════════════════
+const MAX_PTS = 72000;
+let probData    = [];
+let upAskData   = [];
+let dnAskData   = [];
+let p3sData     = [];
+let p3sSpotData = [];
+let _lastP3sFut = null;
+let _lastP3sSpot = null;
+let _lastP3sCombined = null;
+let openSlotTs  = null;
+let currentSlug = '';
+let buys        = [];
+let _posUp = {shares:0, avgPrice:0, totalCost:0};
+let _posDn = {shares:0, avgPrice:0, totalCost:0};
+let _lastUpAsk = null, _lastDnAsk = null;
+const CIRCUMFERENCE = 2 * Math.PI * 70;
+
+// ══════════════════════════════════════════════════
+const p3sEl2 = document.getElementById('p3s-chart');
+const btcWrapEl = document.getElementById('price-wrap');
+const ro = new ResizeObserver(entries => {
+  for(const e of entries){
+    const {width, height} = e.contentRect;
+    if(e.target === probEl)    probChart.applyOptions({width, height});
+    if(e.target === p3sEl2)    p3sChart.applyOptions({width, height});
+    if(e.target === avgEl)     avgChart.applyOptions({width, height});
+    if(e.target === btcWrapEl) btcChart.applyOptions({width, height});
+  }
+});
+ro.observe(probEl);
+ro.observe(p3sEl2);
+ro.observe(avgEl);
+ro.observe(btcWrapEl);
+
+// ══════════════════════════════════════════════════
+// SSE 连接
+// ══════════════════════════════════════════════════
+function connect(){
+  const es = new EventSource('/replay');
+  setConn('⚡ Connecting...','r');
+  es.onopen  = () => setConn('✅ Connected','g');
+  es.onerror = () => { setConn('❌ Reconnecting...','r'); es.close(); setTimeout(connect, 3000); };
+
+  es.addEventListener('tick', e => {
+    let d;
+    try { d = JSON.parse(e.data); } catch(ex){ return; }
+    if(currentSlug && d.slug && d.slug !== currentSlug) return;
+    _pendingTick = d;
+    _chartQueue.push(d);
+    if(_chartQueue.length > CHART_QUEUE_MAX){
+      _chartQueue.splice(0, _chartQueue.length - CHART_QUEUE_MAX);
+    }
+  });
+
+  es.addEventListener('buy', e => {
+    const b = JSON.parse(e.data);
+    buys.push(b);
+    addTradeLog(b);
+
+    // The decision path sees every inference while the chart samples at 50Hz.
+    // Preserve the exact probability that triggered an order so sub-frame
+    // threshold crossings remain visible and auditable on the P3S chart.
+    const triggerProb = +b.ev;
+    if(Number.isFinite(triggerProb) && triggerProb >= 0 && triggerProb <= 1){
+      let triggerTs = Date.now() / 1000;
+      if(triggerTs <= _lastChartTime) triggerTs = _lastChartTime + 0.001;
+      _lastChartTime = triggerTs;
+      const triggerPoint = {time: triggerTs, value: triggerProb};
+      p3sData.push(triggerPoint);
+      if(p3sData.length > MAX_PTS) p3sData.shift();
+      p3sSeries.update(triggerPoint);
+      p3sAnchor.update({time: triggerTs, value: 0.5});
+    }
+
+    // 标记打在 BTC 价格曲线上（Canvas）
+    const now_sec = btcPriceData.length > 0 ? btcPriceData[btcPriceData.length-1].time : (Date.now() / 1000);
+    const isUp    = b.dir === 'UP';
+    const isHedge = b.is_hedge    || false;
+    const isCross = b.is_cross    || false;
+    const isSL    = b.is_stoploss || false;
+    let color, shape, text;
+    if(isSL){
+      color='#4a9eff'; shape='circle'; text='SL';
+    } else if(isHedge){
+      color='#f5c542'; shape='circle'; text='H';
+    } else if(isCross){
+      color='#ffd700'; shape='circle'; text='X';
+    } else {
+      color=isUp?'#26a69a':'#ef5350';
+      shape=isUp?'arrowUp':'arrowDown'; text='';
+    }
+    // 记录全局索引（用于统计）
+    _btcDirty = true;
+
+    // 也标在 ask 图上
+  });
+
+  es.addEventListener('new_slug', e => {
+    const d = (() => { try{ return JSON.parse(e.data); }catch(ex){ return {}; } })();
+    currentSlug = d.slug || '';
+    probData = []; upAskData = []; dnAskData = []; p3sData = []; p3sSpotData = [];
+    _lastP3sFut = null; _lastP3sSpot = null; _lastP3sCombined = null;
+    _chartQueue.length = 0; _lastChartTime = 0;
+    btcPriceData.length = 0; _btcAbsIdx = 0; _btcDirty = false;
+    buys = [];
+    openSlotTs = null;
+    _posUp = {shares:0, avgPrice:0, totalCost:0};
+    _posDn = {shares:0, avgPrice:0, totalCost:0};
+    _lastUpAsk = 0.5; _lastDnAsk = 0.5;
+    _btcMarkers = []; _probMarkers = [];
+    _lastTimerSec = -1;
+    _lastDomTick = null;
+    openSlotTs = Date.now() / 1000;
+    const seedT = openSlotTs;
+    upAskSeries.setData([{time: seedT, value: 0.5}]);
+    dnAskSeries.setData([{time: seedT, value: 0.5}]);
+    askAnchor.setData([{time: seedT, value: 0.5}]);
+    upAskData = [{time: seedT, value: 0.5}];
+    dnAskData = [{time: seedT, value: 0.5}];
+    _lastChartTime = seedT;
+    p3sSeries.setData([]); p3sSpotSeries.setData([]); p3sAnchor.setData([]);
+    upAvgData.length = 0; dnAvgData.length = 0;
+    upAvgSeries.setData([]);
+    dnAvgSeries.setData([]);
+    btcSeries.setData([]);
+    qs('trade-log').innerHTML = '';
+    updHoldings();
+	    if(d.slug) qs('hdr-slug').textContent = d.slug;
+	    setAssetLabels(assetFromSlug(d.slug));
+	  });
+
+  es.addEventListener('stats', e => { updStats(JSON.parse(e.data)); });
+
+  es.addEventListener('position', e => {
+    try {
+      const p = JSON.parse(e.data);
+      const pos = p.position || p;
+      // 同步本地持仓状态（供持仓卡片/净多等统一读取）
+      _posUp = {
+        shares: pos.up_shares || 0,
+        avgPrice: pos.up_avg || 0,
+        totalCost: (pos.up_cost != null ? pos.up_cost : (pos.up_shares || 0) * (pos.up_avg || 0)),
+      };
+      _posDn = {
+        shares: pos.dn_shares || 0,
+        avgPrice: pos.dn_avg || 0,
+        totalCost: (pos.dn_cost != null ? pos.dn_cost : (pos.dn_shares || 0) * (pos.dn_avg || 0)),
+      };
+
+      // 更新仓位面板
+      const upEl = document.getElementById('pos-up-shares');
+      const dnEl = document.getElementById('pos-dn-shares');
+      const upAvgEl = document.getElementById('pos-up-avg');
+      const dnAvgEl = document.getElementById('pos-dn-avg');
+      const upCostEl = document.getElementById('pos-up-cost');
+      const dnCostEl = document.getElementById('pos-dn-cost');
+      const totalCostEl = document.getElementById('pos-total-cost');
+      const netEl = document.getElementById('pos-net');
+      const upSh = pos.up_shares||0;
+      const dnSh = pos.dn_shares||0;
+      const upAvg = pos.up_avg||0;
+      const dnAvg = pos.dn_avg||0;
+      const upCost = pos.up_cost != null ? pos.up_cost : upSh * upAvg;
+      const dnCost = pos.dn_cost != null ? pos.dn_cost : dnSh * dnAvg;
+      const totalCost = upCost + dnCost;
+      if(upEl) upEl.textContent = upSh.toFixed(2);
+      if(dnEl) dnEl.textContent = dnSh.toFixed(2);
+      if(upAvgEl) upAvgEl.textContent = upAvg>0 ? pmFmt(upAvg) : '—';
+      if(dnAvgEl) dnAvgEl.textContent = dnAvg>0 ? pmFmt(dnAvg) : '—';
+      if(upCostEl) upCostEl.textContent = upCost.toFixed(2);
+      if(dnCostEl) dnCostEl.textContent = dnCost.toFixed(2);
+      if(totalCostEl){
+        totalCostEl.textContent = totalCost.toFixed(2);
+        totalCostEl.style.color = totalCost>0 ? '#ffe066' : 'var(--txt2)';
+      }
+      if(netEl){
+        const net = (pos.net_pos||0);
+        netEl.textContent = (net>=0?'+':'')+net.toFixed(2);
+        netEl.style.color = net>0?'var(--up)':net<0?'var(--dn)':'var(--txt2)';
+      }
+      // 同步刷新实时成本卡片（h-*）
+      updHoldings();
+    } catch(ex){ console.warn('position:',ex); }
+  });
+
+  // BTC 5m LGB+LSTM 推理结果
+  es.addEventListener('btc_infer', e => {
+    try {
+      const raw = JSON.parse(e.data);
+      const p = raw.btc_infer || raw;
+      const dirEl = document.getElementById('hd-bi-dir');
+      const pEl = document.getElementById('hd-bi-p');
+      const hEl = document.getElementById('hd-bi-hit');
+      if(dirEl){
+        const up = p.direction === 'UP';
+        dirEl.textContent = up ? '↑ UP' : '↓ DN';
+        dirEl.className = 'val ' + (up ? 'up' : 'dn');
+      }
+      if(pEl){
+        const ens = +p.p_ens;
+        pEl.textContent = (ens*100).toFixed(1)+'%';
+        pEl.className = 'val ' + (ens>0.6?'up':ens<0.4?'dn':'gold');
+      }
+      if(hEl){
+        const hr = +p.hit_rate;
+        const pr = +p.prior_hit_rate;
+        const n  = +p.samples;
+        const bucket = p.bucket || '';
+        hEl.textContent = `${(hr*100).toFixed(0)}%·${bucket}(n=${n},pri${(pr*100).toFixed(0)}%)`;
+        hEl.className = 'val ' + (hr>=0.65?'up':hr<=0.5?'dn':'gold');
+      }
+    } catch(ex){ console.warn('btc_infer:',ex); }
+  });
+
+  es.addEventListener('slug_result', e => {
+    try {
+      const r = JSON.parse(e.data);
+      const pnl = r.pnl;
+      const icon = pnl > 0.001 ? '✅' : pnl < -0.001 ? '❌' : '🟰';
+      const res  = pnl > 0.001 ? 'WIN' : pnl < -0.001 ? 'LOSS' : 'FLAT';
+      const sb = qs('stats-last');
+      if(sb) sb.textContent = `Last:${icon}${res} ${pnl>=0?'+':''}$${Math.abs(pnl).toFixed(2)}`;
+      const tb = qs('hist-tbody');
+      if(tb && qs('hist-modal').style.display === 'flex'){
+        const ba = r.buys || [];
+        const uSh = ba.filter(b=>b.dir==='UP').reduce((a,b)=>a+b.shares,0);
+        const dSh = ba.filter(b=>b.dir==='DN').reduce((a,b)=>a+b.shares,0);
+        const uC  = ba.filter(b=>b.dir==='UP').reduce((a,b)=>a+b.shares*b.ask,0);
+        const dC  = ba.filter(b=>b.dir==='DN').reduce((a,b)=>a+b.shares*b.ask,0);
+        const wd  = r.win_dir;
+        const wt  = wd==='UP'?'<span style="color:var(--up);font-weight:700">▲UP</span>':
+                    wd==='DN'?'<span style="color:var(--dn);font-weight:700">▼DN</span>':'-';
+        const pc  = pnl>=0?'var(--up)':'var(--dn)';
+        const tr  = document.createElement('tr');
+        tr.style.background='#1a2a1a';
+        tr.innerHTML=`<td>NEW</td>`+
+          `<td style="font-size:10px;color:var(--blue)">${(r.slug||'').slice(-14)}</td>`+
+          `<td style="color:var(--txt2);font-size:10px">${new Date().toLocaleTimeString('en-US',{hour:'2-digit',minute:'2-digit'})}</td>`+
+          `<td class="g">${uSh.toFixed(1)}</td><td class="g">${uSh>0?pmFmt(uC/uSh):'-'}</td>`+
+          `<td class="r">${dSh.toFixed(1)}</td><td class="r">${dSh>0?pmFmt(dC/dSh):'-'}</td>`+
+          `<td style="color:var(--gold)">${ba.filter(b=>b.is_hedge).length}x</td>`+
+          `<td>${wt}</td><td>${icon} ${res}</td>`+
+          `<td style="color:${pc};font-weight:700">${pnl>=0?'+':''}$${Math.abs(pnl).toFixed(2)}</td>`;
+        tb.insertBefore(tr, tb.firstChild);
+        Array.from(tb.rows).forEach((row,i)=>{ if(row.cells[0]) row.cells[0].textContent = tb.rows.length-i; });
+        setTimeout(()=> tr.style.background='', 3000);
+      }
+    } catch(ex){ console.warn('slug_result:',ex); }
+  });
+}
+connect();
+
+// ══════════════════════════════════════════════════
+// UI 工具函数
+// ══════════════════════════════════════════════════
+function qs(id){ return document.getElementById(id); }
+function _set(id, v){ const e=qs(id); if(e && e.textContent!==String(v)) e.textContent=v; }
+function setConn(t,c){ const el=qs('conn'); el.textContent=t; el.className=c; }
+function fe(v){ return (v>=0?'+':'')+v.toFixed(4); }
+function fp(v,d=2){ if(v==null) return '-'; return (v>=0?'+':'')+'$'+Math.abs(v).toFixed(d); }
+function pmFmt(v){ return v!=null && Number.isFinite(+v) ? (+v).toFixed(2) : '—'; }
+function validProb(v){
+  const n = +v;
+  return Number.isFinite(n) && n >= 0 && n <= 1 ? n : null;
+}
+function p3sCombinedLatest(){
+  if(_lastP3sFut != null && _lastP3sSpot != null){
+    _lastP3sCombined = (_lastP3sFut + _lastP3sSpot) * 0.5;
+  }
+  return _lastP3sCombined;
+}
+function p3sResetValue(d){
+  const combined = d && d.p3s_source === 'dual_reset' ? validProb(d.yuce_prob) : null;
+  if(combined != null){
+    _lastP3sCombined = combined;
+    return combined;
+  }
+  const fut = validProb(d && d.prob_dir_3s_futures_reset);
+  const spot = validProb(d && d.prob_dir_3s_spot_reset);
+  if(fut != null) _lastP3sFut = fut;
+  if(spot != null) _lastP3sSpot = spot;
+  return p3sCombinedLatest();
+}
+function roi(pnl,cost){ return cost>0?((pnl/cost*100)>=0?'+':'')+(pnl/cost*100).toFixed(2)+'%':'-'; }
+function feeRatio(pnl,fee){ return fee>0?((pnl/fee)>=0?'+':'')+(pnl/fee).toFixed(2)+'x':'-'; }
+function assetFromSlug(slug){
+  const s = (slug || '').toLowerCase();
+  if(s.startsWith('eth-')) return 'ETH';
+  if(s.startsWith('sol-')) return 'SOL';
+  return 'BTC';
+}
+function setAssetLabels(asset){
+  _set('hd-asset-label', asset);
+  _set('ic-asset-label', asset);
+  _set('price-legend-asset', asset + '/USDT');
+}
+
+function updHdr(d){
+  setAssetLabels(assetFromSlug(d.slug || currentSlug));
+  _set('hdr-slug', d.slug || 'Waiting for signal...');
+  _set('hd-rem',   d.time_rem!=null ? d.time_rem.toFixed(0)+'s' : '—');
+  _set('hd-up',    d.up_ask!=null   ? pmFmt(d.up_ask)      : '—');
+  _set('hd-dn',    d.dn_ask!=null   ? pmFmt(d.dn_ask)      : '—');
+  const pEl = qs('hd-prob');
+  if(d.yuce_prob!=null){
+    pEl.textContent = (d.yuce_prob*100).toFixed(1)+'%';
+    pEl.className = 'val '+(d.yuce_prob>0.6?'up':d.yuce_prob<0.4?'dn':'gold');
+  }
+  const d3El = qs('hd-d3s'), d30El = qs('hd-d30s');
+  const p3sReset = p3sResetValue(d);
+  if(d3El && p3sReset!=null){
+    d3El.textContent = (p3sReset*100).toFixed(0)+'%';
+    d3El.className = 'val '+(p3sReset>0.6?'up':p3sReset<0.4?'dn':'gold');
+  }
+  if(d30El && d.prob_dir_30s!=null){
+    d30El.textContent = (d.prob_dir_30s*100).toFixed(0)+'%';
+    d30El.className = 'val purple';
+  }
+}
+
+function updDirBars(d){
+  function setBar(barId, valId, v){
+    const bar = qs(barId), val = qs(valId);
+    if(!bar||!val||v==null) return;
+    const pct = (v * 100).toFixed(1);
+    bar.style.width = pct + '%';
+    bar.style.background = v>0.6?'var(--up)':v<0.4?'var(--dn)':'var(--gold)';
+    val.textContent = pct + '%';
+    val.style.color = v>0.6?'var(--up)':v<0.4?'var(--dn)':'var(--gold)';
+  }
+  setBar('bar-3s',  'val-3s',  p3sResetValue(d));
+  setBar('bar-30s', 'val-30s', d.prob_dir_30s);
+
+  // ── 趋势徽章 ──
+  const badge = document.getElementById('trend-badge');
+  if(badge){
+    const td = d.trend_dir || '';
+    const tb = d.trend_bought != null ? d.trend_bought : 0;
+    if(td === 'UP' || td === 'DN'){
+      const icon = td === 'UP' ? '▲' : '▼';
+      // 劣势方（价格更低）上限50，优势方上限100
+      const dirAsk = td === 'UP' ? (d.up_ask || 0.5) : (d.dn_ask || 0.5);
+      const oppAsk = td === 'UP' ? (d.dn_ask || 0.5) : (d.up_ask || 0.5);
+      const maxQty = dirAsk < oppAsk ? 50 : 100;
+      badge.style.display = 'inline-flex';
+      badge.style.alignItems = 'center';
+      badge.textContent = icon + ' ' + td + ' trend ' + tb.toFixed(0) + '/' + maxQty + ' sh';
+      badge.style.background = td==='UP' ? 'rgba(0,200,100,.18)' : 'rgba(220,60,60,.18)';
+      badge.style.color = td==='UP' ? 'var(--up)' : 'var(--dn)';
+      badge.style.border = '1px solid ' + (td==='UP' ? 'var(--up)' : 'var(--dn)');
+    } else {
+      badge.style.display = 'none';
+    }
+  }
+}
+
+function updInfoGrid(d){
+  _set('ic-up',  d.up_ask!=null  ? pmFmt(d.up_ask)  : '—');
+  _set('ic-dn',  d.dn_ask!=null  ? pmFmt(d.dn_ask)  : '—');
+  _set('ic-rem', d.time_rem!=null? d.time_rem.toFixed(0)+'s':'—');
+  if(d.btc_open != null && d.btc_open > 0){
+    _set('ic-open', '$' + d.btc_open.toFixed(1));
+    if(d.btc_price != null && d.btc_price > 0){
+      const gap = d.btc_price - d.btc_open;
+      const gapEl = document.getElementById('ic-gap');
+      if(gapEl){
+        gapEl.textContent = (gap >= 0 ? '+' : '') + gap.toFixed(1);
+        gapEl.style.color = gap > 0 ? 'var(--up)' : gap < 0 ? 'var(--dn)' : '#aaa';
+      }
+    }
+  }
+}
+
+function updateGauge(pUp){
+  const bar=qs('gauge-bar'), pct=qs('gauge-pct'), dir=qs('gauge-dir');
+  const fill = Math.max(0,Math.min(1,pUp));
+  bar.style.strokeDashoffset = CIRCUMFERENCE*(1-fill);
+  const col = pUp>=0.6?'var(--up)':pUp<=0.4?'var(--dn)':'var(--gold)';
+  bar.style.stroke = col;
+  pct.textContent  = (pUp*100).toFixed(1)+'%';
+  pct.style.color  = col;
+  dir.textContent  = pUp>=0.6?'↑ UP':pUp<=0.4?'↓ DOWN':'≈ EVEN';
+  dir.style.color  = col;
+}
+
+let _lastTimerSec = -1;
+function updateTimer(tLeft){
+  const sec = Math.floor(tLeft);
+  if(sec === _lastTimerSec) return;   // 秒数未变，跳过
+  _lastTimerSec = sec;
+  const pct = (1 - tLeft/300)*100;
+  const f = qs('timer-fill');
+  if(f) f.style.width = Math.max(0,Math.min(100,pct)).toFixed(1)+'%';
+  _set('timer-lbl', sec+'s');
+}
+
+function updHoldings(){
+  _set('h-up-sh', _posUp.shares>0?_posUp.shares.toFixed(2)+' sh':'0 sh');
+  _set('h-dn-sh', _posDn.shares>0?_posDn.shares.toFixed(2)+' sh':'0 sh');
+  _set('h-up-avg',_posUp.shares>0?pmFmt(_posUp.avgPrice):'—');
+  _set('h-dn-avg',_posDn.shares>0?pmFmt(_posDn.avgPrice):'—');
+  const upUr = _posUp.shares>0&&_lastUpAsk!=null?(_posUp.shares*_lastUpAsk-_posUp.totalCost):null;
+  const dnUr = _posDn.shares>0&&_lastDnAsk!=null?(_posDn.shares*_lastDnAsk-_posDn.totalCost):null;
+  const upEl=qs('h-up-ur'), dnEl=qs('h-dn-ur');
+  if(upEl){ upEl.textContent=upUr!=null?fp(upUr):'—'; upEl.className='hold-ur '+(upUr!=null?(upUr>=0?'pos':'neg'):'neu'); }
+  if(dnEl){ dnEl.textContent=dnUr!=null?fp(dnUr):'—'; dnEl.className='hold-ur '+(dnUr!=null?(dnUr>=0?'pos':'neg'):'neu'); }
+  const tc=_posUp.totalCost+_posDn.totalCost;
+  const lockEl=qs('h-lock');
+  if(lockEl){
+    if(_posUp.shares>0||_posDn.shares>0){
+      lockEl.textContent='$'+tc.toFixed(2); lockEl.className='lv pos';
+    } else { lockEl.textContent='—'; lockEl.className='lv neu'; }
+  }
+  // ── 同步更新实时成本面板（与上方仓位面板数据来源相同，实时同步）
+  const upShEl = document.getElementById('pos-up-shares');
+  const dnShEl = document.getElementById('pos-dn-shares');
+  const upAvgEl2 = document.getElementById('pos-up-avg');
+  const dnAvgEl2 = document.getElementById('pos-dn-avg');
+  const upCostEl = document.getElementById('pos-up-cost');
+  const dnCostEl = document.getElementById('pos-dn-cost');
+  const totalCostEl = document.getElementById('pos-total-cost');
+  const netEl = document.getElementById('pos-net');
+  if(upShEl) upShEl.textContent = _posUp.shares.toFixed(2);
+  if(dnShEl) dnShEl.textContent = _posDn.shares.toFixed(2);
+  if(upAvgEl2) upAvgEl2.textContent = _posUp.shares>0 ? pmFmt(_posUp.avgPrice) : '—';
+  if(dnAvgEl2) dnAvgEl2.textContent = _posDn.shares>0 ? pmFmt(_posDn.avgPrice) : '—';
+  if(upCostEl) upCostEl.textContent = _posUp.totalCost.toFixed(2);
+  if(dnCostEl) dnCostEl.textContent = _posDn.totalCost.toFixed(2);
+  if(totalCostEl){
+    totalCostEl.textContent = tc.toFixed(2);
+    totalCostEl.style.color = tc>0 ? '#ffe066' : 'var(--txt2)';
+  }
+  if(netEl){
+    const net = _posUp.shares - _posDn.shares;
+    netEl.textContent = (net>=0?'+':'')+net.toFixed(2);
+    netEl.style.color = net>0?'var(--up)':net<0?'var(--dn)':'var(--txt2)';
+  }
+}
+
+function addTradeLog(b){
+  const log=qs('trade-log'); if(!log)return;
+  const isUp=b.dir==='UP', isH=b.is_hedge||false, isCr=b.is_cross||false, isSL=b.is_stoploss||false;
+  const rc=isH?'tl-row hedge':isSL?'tl-row stoploss':(isUp?'tl-row buy-up':'tl-row buy-dn');
+  const dc=isSL?'tdir sl':(isUp?'tdir up':'tdir dn');
+  const dt=isSL?'SL':(isUp?'▲UP':'▼DN');
+  const tt=isSL?'Stop':isH?'Hedge':isCr?'Flip':'Open';
+  const ev=b.ev, ec=ev!=null?(ev>=0?'tev pos':'tev neg'):'tev';
+  const now=new Date().toLocaleTimeString('en-US',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
+  const row=document.createElement('div');
+  row.className=rc;
+  row.innerHTML=`<span class="${dc}">${dt}</span><span class="task">${tt}</span>`+
+    `<span class="tprice">${pmFmt(b.ask)}</span>`+
+    `<span style="font-size:8px;color:var(--txt2)">${b.shares.toFixed(1)} sh</span>`+
+    (ev!=null?`<span class="${ec}">${fe(ev)}</span>`:'')+
+    `<span class="ttime">${now}</span>`;
+  log.insertBefore(row, log.firstChild);
+  while(log.children.length>60) log.removeChild(log.lastChild);
+}
+
+function updStats(s){
+  _set('s-tot', s.total||0); _set('s-win', s.wins||0); _set('s-los', s.losses||0);
+  _set('s-wr',  s.total?(s.wins/s.total*100).toFixed(1)+'%':'—');
+  const el=qs('s-pnl');
+  if(el){ el.textContent=fp(s.pnl); el.className='sv '+(s.pnl>=0?'g':'r'); }
+}
+
+// ══════════════════════════════════════════════════
+// 历史弹窗
+// ══════════════════════════════════════════════════
+let histMode='race';
+
+function histRawStrategy(it){
+  const parts=String(it.slug||'').split('#');
+  return parts[1]||'0ms_10_90_no_half';
+}
+
+function histBaseSlug(it){
+  const parts=String(it.slug||'').split('#');
+  return parts[0]||'';
+}
+
+function histStrategyGroup(rawStrategy){
+  return 'single';
+}
+
+function histStrategyLabel(rawStrategy){
+  const key=String(rawStrategy||'0ms_10_90_no_half').replace(/_norace$/,'');
+  return key==='100ms_10_90'?'100ms 10/90':
+    key==='0ms_10_90'?'0ms 10/90':
+    key==='100ms_no_half'?'100ms no-half':
+    key==='0ms_no_half'?'0ms no-half':
+    key==='100ms_10_90_no_half'?'100ms 10/90 no-half':
+    key==='0ms_10_90_no_half'?'0ms 10/90 no-half':
+    key;
+}
+
+const HIST_BASE_STRATEGIES=[
+  '0ms','0ms_10_90','0ms_no_half','0ms_10_90_no_half',
+  '100ms','100ms_10_90','100ms_no_half','100ms_10_90_no_half'
+];
+
+function histExpectedStrategies(){
+  return [];
+}
+
+function histExpandedRows(all){
+  return (all||[]).filter(Boolean);
+}
+
+function histModeTitle(){ return 'Current strategy'; }
+
+function isWinResult(r){ return r==='WIN' || r==='赢'; }
+function isLossResult(r){ return r==='LOSS' || r==='输'; }
+function isFlatResult(r){ return r==='FLAT' || r==='平'; }
+function resultLabel(r, synthetic){
+  if(synthetic) return 'No trigger';
+  if(r==='?') return 'Pending';
+  if(isWinResult(r)) return 'WIN';
+  if(isLossResult(r)) return 'LOSS';
+  if(isFlatResult(r)) return 'FLAT';
+  return r || '?';
+}
+
+function updateHistModeButtons(){
+  const race=qs('hist-tab-race'), norace=qs('hist-tab-norace');
+  if(race) race.classList.toggle('active', histMode==='race');
+  if(norace) norace.classList.toggle('active', histMode==='norace');
+}
+
+function setHistMode(mode){
+  histMode='race';
+  openHistModal();
+}
+
+function setHistHeadReal(){
+  qs('hist-thead').innerHTML='<tr>'+
+    '<th>#</th><th>Strategy</th><th>Window</th><th>Time</th>'+
+    '<th>UP sh</th><th>UP avg</th><th>UP trig</th><th>DN sh</th><th>DN avg</th><th>DN trig</th>'+
+    '<th>Hedge</th><th>Winner</th><th>Result</th><th>Fee</th><th>PnL</th><th>Trig PnL</th><th>PnL/Fee</th>'+
+    '</tr>';
+}
+
+function openHistModal(){
+  const m=qs('hist-modal'); m.style.display='flex';
+  updateHistModeButtons();
+  setHistHeadReal();
+  qs('hist-tbody').innerHTML='';
+  qs('hist-tfoot').innerHTML='';
+  qs('hist-loading').textContent='Loading...';
+  qs('hist-loading').style.display='block';
+  qs('hist-table').style.display='none';
+  fetch('/api/history').then(r=>r.json()).then(data=>{
+    const all=data.list||data;
+    const list=histExpandedRows(all);
+    const sum=data.summary||null;
+    qs('hist-loading').style.display='none';
+    if(!list.length){ qs('hist-loading').textContent='No history yet'; qs('hist-loading').style.display='block'; return; }
+    qs('hist-table').style.display='table';
+    const sums={};
+    function acc(k,it,pnl,fee,trigPnl){
+      if(it.synthetic) return;
+      if(!sums[k]) sums[k]={u:0,d:0,h:0,p:0,tp:0,tc:0,f:0,w:0,n:0};
+      const s=sums[k]; s.u+=(it.up_shares||0); s.d+=(it.dn_shares||0); s.h+=(it.hedge_cnt||0);
+      if(trigPnl!=null){ s.tp+=trigPnl; s.tc++; }
+      if(pnl!=null){ s.p+=pnl; s.f+=fee; if(isWinResult(it.result))s.w++; } s.n++;
+    }
+    list.forEach((it,i)=>{
+      const baseSlug=histBaseSlug(it);
+      const rawStrategy=histRawStrategy(it);
+      const strategy=histStrategyLabel(rawStrategy);
+      const pnl=it.total_pnl;
+      const trigPnl=it.trigger_pnl;
+      const fee=it.fee||0;
+      const icon=it.synthetic?'—':isWinResult(it.result)?'✅':isLossResult(it.result)?'❌':isFlatResult(it.result)?'🟰':'❓';
+      const pc=it.synthetic||pnl==null?'var(--txt2)':pnl>=0?'var(--up)':'var(--dn)';
+      const tpc=it.synthetic||trigPnl==null?'var(--txt2)':trigPnl>=0?'var(--up)':'var(--dn)';
+      const wd=it.win_dir;
+      const wt=wd==='UP'?'<span style="color:var(--up);font-weight:700">▲UP</span>':
+                wd==='DN'?'<span style="color:var(--dn);font-weight:700">▼DN</span>':
+                wd==='BOTH'?'<span style="color:var(--gold)">Both</span>':
+                wd==='NONE'?'<span style="color:var(--txt2)">None</span>':'-';
+      const uAvg=it.up_avg!=null?pmFmt(it.up_avg):'-';
+      const dAvg=it.dn_avg!=null?pmFmt(it.dn_avg):'-';
+      const uTrig=it.up_trigger_avg!=null?pmFmt(it.up_trigger_avg):'-';
+      const dTrig=it.dn_trigger_avg!=null?pmFmt(it.dn_trigger_avg):'-';
+      const tr=document.createElement('tr');
+      if(it.synthetic) tr.style.opacity='.58';
+      tr.innerHTML=`<td>${list.length-i}</td>`+
+        `<td style="font-size:10px;color:${strategy.startsWith('0ms')?'var(--gold)':'var(--blue)'};font-weight:700">${strategy}</td>`+
+        `<td style="font-size:10px;color:var(--blue)">${baseSlug.slice(-14)}</td>`+
+        `<td style="color:var(--txt2);font-size:10px">${(it.saved_at||'').slice(5,16)}</td>`+
+        `<td class="g">${it.up_shares||0}</td><td class="g">${uAvg}</td><td class="g">${uTrig}</td>`+
+        `<td class="r">${it.dn_shares||0}</td><td class="r">${dAvg}</td><td class="r">${dTrig}</td>`+
+        `<td style="color:var(--gold)">${it.hedge_cnt||0}x</td>`+
+        `<td>${wt}</td><td>${icon} ${resultLabel(it.result, it.synthetic)}</td>`+
+        `<td style="color:var(--dn);font-size:11px">${fee>0?'-'+fp(fee):'-'}</td>`+
+        `<td style="color:${pc};font-weight:700">${pnl!=null?fp(pnl):'-'}</td>`+
+        `<td style="color:${tpc};font-weight:700">${trigPnl!=null?fp(trigPnl):'-'}</td>`+
+        `<td style="color:${pc};font-weight:700">${pnl!=null?feeRatio(pnl,fee):'-'}</td>`;
+      qs('hist-tbody').appendChild(tr);
+      acc(strategy,it,pnl,fee,trigPnl);
+    });
+    const tf=qs('hist-tfoot'); tf.innerHTML='';
+    Object.keys(sums).sort((a,b)=>a.localeCompare(b)).forEach(k=>{
+      const s=sums[k]; if(!s) return;
+      const pnlC=s.p>=0?'var(--up)':'var(--dn)';
+      const wr=s.n?(s.w/s.n*100).toFixed(1)+'%':'-';
+      const tr=document.createElement('tr');
+      tr.innerHTML=`<td colspan="4" style="color:var(--txt2)">Total ${k} ${s.n} games WR ${wr}</td>`+
+        `<td class="g">${Math.round(s.u*100)/100}</td><td></td><td></td><td class="r">${Math.round(s.d*100)/100}</td><td></td><td></td>`+
+        `<td style="color:var(--gold)">${s.h}x</td><td></td><td></td>`+
+        `<td style="color:var(--dn)">${s.f>0?'-'+fp(s.f):'-'}</td>`+
+        `<td style="color:${pnlC};font-weight:700">${fp(s.p)}</td>`+
+        `<td style="color:${s.tp>=0?'var(--up)':'var(--dn)'};font-weight:700">${s.tc?fp(s.tp):'-'}</td>`+
+        `<td style="color:${pnlC};font-weight:700">${feeRatio(s.p,s.f)}</td>`;
+      tf.appendChild(tr);
+    });
+  }).catch(()=>{ qs('hist-loading').textContent='Load failed'; qs('hist-loading').style.display='block'; });
+}
+function closeHistModal(){ qs('hist-modal').style.display='none'; }
+qs('hist-modal').addEventListener('click', e=>{ if(e.target===qs('hist-modal')) closeHistModal(); });
+</script>
+</body>
+</html>
