@@ -12,7 +12,7 @@ It streams live exchange BTC prices, draws a short-horizon probability chart, sh
 **Live profile:** [polymarket.com/@takerner](https://polymarket.com/@takerner)  
 **Buy the bot source / commercial license:** Telegram [@billsheng](https://t.me/billsheng)
 
-<video src="docs/verify-results.mp4" controls width="100%">
+<video src="https://github.com/user-attachments/assets/08fe218a-8fdb-4f28-ab62-01907eb40363" controls width="100%">
   Your browser does not support embedded video.
 </video>
 
