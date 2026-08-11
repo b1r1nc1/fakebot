@@ -12,7 +12,7 @@
 **实盘主页：** [polymarket.com/@takerner](https://polymarket.com/@takerner)  
 **购买完整机器人源码 / 商业授权：** Telegram [@billsheng](https://t.me/billsheng)
 
-<video src="docs/verify-results.mp4" controls width="100%">
+<video src="https://github.com/user-attachments/assets/08fe218a-8fdb-4f28-ab62-01907eb40363" controls width="100%">
   当前浏览器不支持内嵌视频。
 </video>
 
