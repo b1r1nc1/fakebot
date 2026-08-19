@@ -1,6 +1,7 @@
 # Polymarket Taker Bot Signal Dash
 
-**中文文档：** [README.zh-CN.md](./README.zh-CN.md)
+**中文文档：** [README.zh-CN.md](./README.zh-CN.md)  
+**Strategy spec:** [FLIP-STRATEGY.md](./FLIP-STRATEGY.md) — flip rules and trade trigger rules as implemented here.
 
 Educational **local dashboard** for Polymarket-style **BTC 5‑minute Up/Down** markets.
 

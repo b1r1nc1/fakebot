@@ -167,6 +167,9 @@ Example labels: `0ms_10_90_no_half`, `100ms_10_90`.
 
 ## 4. Observed trading rules (upstream bot)
 
+> For the rules this repository actually implements — signal, flip invariants,
+> and the ordered trigger gates — see [FLIP-STRATEGY.md](./FLIP-STRATEGY.md).
+
 Fitted from live buys + UI + `takerner-bot` autonomous clone:
 
 1. **Open UP** when combined P3S / `yuce_prob` ≥ **0.85** (alt: ≥0.90).  
